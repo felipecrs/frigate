@@ -1,0 +1,47 @@
+name: Custom build
+
+# Builds the amd64 image of this fork's custom-build branch, which carries
+# changes that are not in a Frigate release yet. Not part of any upstream PR.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - custom-build
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  amd64_build:
+    runs-on: ubuntu-22.04
+    name: AMD64 Build
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up QEMU and Buildx
+        id: setup
+        uses: ./.github/actions/setup
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the amd64 image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/main/Dockerfile
+          push: true
+          platforms: linux/amd64
+          target: frigate
+          tags: |
+            ${{ steps.setup.outputs.image-name }}-custom
+            ${{ steps.setup.outputs.image-repo }}:custom
+          cache-from: type=registry,ref=${{ steps.setup.outputs.cache-name }}-amd64
+          cache-to: type=registry,ref=${{ steps.setup.outputs.cache-name }}-amd64,mode=max
